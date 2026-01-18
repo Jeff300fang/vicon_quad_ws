@@ -28,10 +28,10 @@ install(TARGETS
 # --- Unitree SDK2 discovery ---
 # Set UNITREE_SDK_ROOT in your shell or pass -DUNITREE_SDK_ROOT=...
 # Example: export UNITREE_SDK_ROOT=$HOME/unitree_sdk2/install
-if(NOT DEFINED UNITREE_SDK_ROOT)
-  message(FATAL_ERROR "UNITREE_SDK_ROOT is not set. "
-    "Set it to your Unitree SDK install prefix (with include/ and lib/).")
-endif()
+#if(NOT DEFINED UNITREE_SDK_ROOT)
+#  message(FATAL_ERROR "UNITREE_SDK_ROOT is not set. "
+#    "Set it to your Unitree SDK install prefix (with include/ and lib/).")
+#endif()
 
 target_include_directories(quad_state_reader PRIVATE
   /usr/local/include/ddscxx

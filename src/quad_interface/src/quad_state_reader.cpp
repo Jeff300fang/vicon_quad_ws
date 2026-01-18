@@ -30,9 +30,6 @@ public:
     joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>(
       "go2/lowstate/joint_states", rclcpp::QoS(10)
     );
-    q_pub_ = this->create_publisher<std_msgs::msg::Float32MultiArray>(
-      "go2/lowstate/q", rclcpp::QoS(10)
-    );
 
     // Joint names (edit to your preferred naming / mapping)
     joint_names_.resize(NUM_MOTORS);
@@ -122,14 +119,6 @@ private:
       js.effort[i]   = static_cast<double>(local.motor_state()[i].tau_est());
     }
     joint_state_pub_->publish(js);
-
-    // Publish raw q vector
-    std_msgs::msg::Float32MultiArray qmsg;
-    qmsg.data.resize(NUM_MOTORS);
-    for (int i = 0; i < NUM_MOTORS; ++i) {
-      qmsg.data[i] = local.motor_state()[i].q();
-    }
-    q_pub_->publish(qmsg);
   }
 
 private:
