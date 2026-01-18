@@ -33,6 +33,7 @@ setup(
     entry_points={
         'console_scripts': [
             'publish_quad_pose = vicon_odometry.publish_quad_pose:main',
+            'publish_quad_odometry = vicon_odometry.publish_quad_odometry:main',
         ],
     },
 )

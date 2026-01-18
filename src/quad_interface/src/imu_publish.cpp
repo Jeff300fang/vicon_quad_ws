@@ -137,7 +137,7 @@ int main(int argc, char** argv)
   rclcpp::init(argc, argv);
 
   // NIC: the Ethernet interface connected to the robot (e.g., enp131s0)
-  std::string nic = "enp131s0";
+  std::string nic = "eno1";
   if (argc > 1) {
     nic = argv[1];
   } else {

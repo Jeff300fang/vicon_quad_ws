@@ -15,7 +15,7 @@
 using namespace unitree::robot;
 
 static constexpr const char* TOPIC_LOWSTATE = "rt/lowstate";
-static constexpr int NUM_MOTORS = 20;
+static constexpr int NUM_MOTORS = 12;
 
 class Go2LowStateBridge : public rclcpp::Node {
 public:
@@ -23,7 +23,7 @@ public:
   : Node("go2_lowstate_bridge")
   {
     // Parameters
-    nic_ = this->declare_parameter<std::string>("nic", "enp131s0");
+    nic_ = this->declare_parameter<std::string>("nic", "eno1");
     publish_rate_hz_ = this->declare_parameter<double>("publish_rate_hz", 200.0);
 
     // ROS publishers
