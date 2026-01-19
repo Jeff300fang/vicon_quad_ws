@@ -1,7 +1,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <sensor_msgs/msg/joint_state.hpp>
-#include <std_msgs/msg/float32_multi_array.hpp>
+#include <std_msgs/msg/int32_multi_array.hpp>   // <-- NEW
 
 #include <unitree/robot/channel/channel_factory.hpp>
 #include <unitree/robot/channel/channel_subscriber.hpp>
@@ -11,11 +11,13 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 using namespace unitree::robot;
 
 static constexpr const char* TOPIC_LOWSTATE = "rt/lowstate";
 static constexpr int NUM_MOTORS = 12;
+static constexpr int NUM_FEET   = 4;
 
 class Go2LowStateBridge : public rclcpp::Node {
 public:
@@ -29,6 +31,11 @@ public:
     // ROS publishers
     joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>(
       "go2/lowstate/joint_states", rclcpp::QoS(10)
+    );
+
+    // NEW: foot force publisher (integers)
+    foot_force_pub_ = this->create_publisher<std_msgs::msg::Int32MultiArray>(
+      "go2/lowstate/foot_force", rclcpp::QoS(10)
     );
 
     // Joint names (edit to your preferred naming / mapping)
@@ -73,7 +80,8 @@ public:
 
     RCLCPP_INFO(
       this->get_logger(),
-      "Started. Subscribing Unitree DDS '%s' and publishing ROS topics: go2/lowstate/joint_states, go2/lowstate/q",
+      "Started. Subscribing Unitree DDS '%s' and publishing ROS topics: "
+      "go2/lowstate/joint_states, go2/lowstate/foot_force",
       TOPIC_LOWSTATE
     );
   }
@@ -119,6 +127,19 @@ private:
       js.effort[i]   = static_cast<double>(local.motor_state()[i].tau_est());
     }
     joint_state_pub_->publish(js);
+
+    // NEW: Publish foot force as an integer array
+    // foot_force[4] order: (0-FR, 1-FL, 2-RR, 3-RL)
+    std_msgs::msg::Int32MultiArray ff;
+    ff.data.resize(NUM_FEET);
+
+    // Some Unitree IDLs store foot_force as uint16/int16/float, depending on version.
+    // We publish integers, so we cast to int32.
+    for (int i = 0; i < NUM_FEET; ++i) {
+      ff.data[i] = static_cast<int32_t>(local.foot_force()[i]);
+    }
+
+    foot_force_pub_->publish(ff);
   }
 
 private:
@@ -140,7 +161,7 @@ private:
 
   // ROS publishers/timer
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_state_pub_;
-  rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr q_pub_;
+  rclcpp::Publisher<std_msgs::msg::Int32MultiArray>::SharedPtr foot_force_pub_;  // <-- NEW
   rclcpp::TimerBase::SharedPtr timer_;
 
   // Names

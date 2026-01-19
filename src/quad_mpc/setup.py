@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'render_quad = quad_mpc.render_quad:main'
+            'render_quad = quad_mpc.render_quad:main',
+            'run_quad = quad_mpc.run_quad:main',
         ],
     },
 )

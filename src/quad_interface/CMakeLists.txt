@@ -14,19 +14,15 @@ find_package(std_msgs REQUIRED)
 # --- Executables (ONE per add_executable) ---
 add_executable(quad_state_reader src/quad_state_reader.cpp)
 add_executable(imu_publish      src/imu_publish.cpp)
+add_executable(off      src/off.cpp)
+add_executable(on      src/on.cpp)
 
 # --- ROS deps per-target ---
 ament_target_dependencies(quad_state_reader rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(imu_publish      rclcpp sensor_msgs std_msgs)
+ament_target_dependencies(off  rclcpp sensor_msgs std_msgs)
+ament_target_dependencies(on  rclcpp sensor_msgs std_msgs)
 
-# --- Unitree SDK2 / CycloneDDS linkage (apply only where needed) ---
-# Set in shell or pass -DUNITREE_SDK_ROOT=...
-# Example: export UNITREE_SDK_ROOT=$HOME/unitree_sdk2/install
-#if(NOT DEFINED UNITREE_SDK_ROOT)
-#  message(FATAL_ERROR
-#    "UNITREE_SDK_ROOT is not set. Set it to your Unitree SDK install prefix "
-#    "(must contain include/ and lib/).")
-#endif()
 
 # Includes
 target_include_directories(quad_state_reader PRIVATE
@@ -38,10 +34,14 @@ target_include_directories(imu_publish PRIVATE
   /usr/local/include/ddscxx
 )
 
-# Libraries
-#target_link_directories(quad_state_reader PRIVATE
-#  ${UNITREE_SDK_ROOT}/lib
-#)
+target_include_directories(off PRIVATE
+  /usr/local/include/ddscxx
+)
+
+target_include_directories(on PRIVATE
+  /usr/local/include/ddscxx
+)
+
 
 # NOTE: library names vary by your SDK build. Adjust to match your files in ${UNITREE_SDK_ROOT}/lib.
 target_link_libraries(quad_state_reader
@@ -55,10 +55,23 @@ target_link_libraries(imu_publish
   ddscxx
 )
 
+target_link_libraries(off
+  unitree_sdk2
+  ddsc
+  ddscxx
+)
+
+target_link_libraries(on
+  unitree_sdk2
+  ddsc
+  ddscxx
+)
+
 # --- Install ---
 install(TARGETS
   quad_state_reader
   imu_publish
+  off
   DESTINATION lib/${PROJECT_NAME}
 )
 

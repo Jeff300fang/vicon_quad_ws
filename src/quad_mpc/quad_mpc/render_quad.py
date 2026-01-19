@@ -9,11 +9,11 @@ from rclpy.executors import MultiThreadedExecutor
 
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Int32MultiArray
 
 import quad_mpc.mpx.mpx.config.config_go2 as config
 import mujoco
 import mujoco.viewer
-
 
 def normalize_quat_wxyz(q_wxyz: np.ndarray) -> np.ndarray:
     q = np.asarray(q_wxyz, dtype=np.float64)
@@ -47,6 +47,8 @@ class RenderQuad(Node):
         # --- ROS subscriptions ---
         self.create_subscription(Odometry, odom_topic, self.odom_callback, 1)
         self.create_subscription(JointState, joint_state_topic, self.joint_state_callback, 10)
+        self.create_subscription(Int32MultiArray, '/go2/lowstate/foot_force', self.foot_force_callback, 10)
+
 
         self.current_odom: Optional[Odometry] = None
         self.current_joint_state: Optional[JointState] = None
@@ -95,6 +97,11 @@ class RenderQuad(Node):
             9: "RL_hip_joint",  10: "RL_thigh_joint", 11: "RL_calf_joint",
         }
 
+        self.FOOT_TO_MJ = {
+            0: "FR", 1: "FL",
+            2: "RR", 3: "RL",
+        }
+
         # Build MuJoCo address maps for qpos/qvel for each MJCF joint name
         self._mj_qpos_adr: Dict[str, int] = {}
         self._mj_dof_adr: Dict[str, int] = {}
@@ -118,6 +125,11 @@ class RenderQuad(Node):
         now_sec = int(self.get_clock().now().nanoseconds // 1_000_000_000)
         if now_sec != self._last_js_log_sec and now_sec % 2 == 0:
             self._last_js_log_sec = now_sec
+
+    def foot_force_callback(self, msg):
+        forces = msg.data
+        for i in range(4):
+            self.get_logger().info(f"{self.FOOT_TO_MJ[i]}: {forces[i]}")
 
     # ---------------- MuJoCo mapping helpers ----------------
     def _build_mujoco_joint_address_maps(self):
