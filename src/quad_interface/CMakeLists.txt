@@ -10,6 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
 
 # --- Executables (ONE per add_executable) ---
 add_executable(quad_state_reader src/quad_state_reader.cpp)
@@ -21,7 +22,7 @@ add_executable(on      src/on.cpp)
 # --- ROS deps per-target ---
 ament_target_dependencies(quad_state_reader rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(imu_publish      rclcpp sensor_msgs std_msgs)
-ament_target_dependencies(motor_command      rclcpp sensor_msgs std_msgs)
+ament_target_dependencies(motor_command      rclcpp sensor_msgs std_msgs nav_msgs)
 ament_target_dependencies(off  rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(on  rclcpp sensor_msgs std_msgs)
 

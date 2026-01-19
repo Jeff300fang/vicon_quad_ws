@@ -22,6 +22,8 @@
 #include <vector>
 #include <algorithm>
 
+#include "nav_msgs/msg/odometry.hpp"
+#include <atomic>
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 
@@ -54,6 +56,9 @@ constexpr float VelStopF = 16000.0f;
 // GO2 lowcmd has 20 motors in the message; robot uses 12 joints
 constexpr int kNumMotorsCmd = 12;
 constexpr int kNumMotorsAll = 20;
+constexpr const char* TOPIC_VICON_ODOM = "/vicon/odom";
+constexpr double kKillZThreshold = 0.4;
+
 
 uint32_t crc32_core(uint32_t* ptr, uint32_t len)
 {
@@ -142,6 +147,13 @@ public:
       joint_names_.clear();
     }
 
+    odom_topic_ = declare_parameter<std::string>("odom_topic", TOPIC_VICON_ODOM);
+    kill_z_threshold_ = declare_parameter<double>("kill_z_threshold", kKillZThreshold);
+
+    odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+        odom_topic_, rclcpp::QoS(10),
+        std::bind(&CmdJointsToUnitree::on_odom, this, std::placeholders::_1));
+
     RCLCPP_INFO(get_logger(),
                 "Started. Sub=%s (JointState), Pub=%s, rate=%.1f Hz, timeout=%.3f s, mapping=%s",
                 cmd_topic_.c_str(), TOPIC_LOWCMD, send_rate_hz_, cmd_timeout_s_,
@@ -149,6 +161,24 @@ public:
   }
 
 private:
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+  std::atomic<bool> killed_{false};
+  double kill_z_threshold_{0.4};
+  std::string odom_topic_;
+  void on_odom(const nav_msgs::msg::Odometry::SharedPtr msg)
+  {
+    const double z = msg->pose.pose.position.z;
+    if (std::isfinite(z) && z > kill_z_threshold_) {
+      const bool was = killed_.exchange(true);
+      if (!was) {
+        RCLCPP_ERROR(get_logger(),
+                    "GO2 HARD STOP LATCHED: z=%.3f > %.3f. "
+                    "Publishing STOP sentinels forever.",
+                    z, kill_z_threshold_);
+      }
+    }
+  }
+
   void init_lowcmd_defaults()
   {
     // Match Unitree example
@@ -233,6 +263,12 @@ private:
 
   void tick()
   {
+    if (killed_.load()) {
+      write_stop_for_commanded_motors();
+      stamp_crc_and_write();  // keep sending STOP at rate
+      return;
+    }
+
     const rclcpp::Time t = now();
     const bool fresh = last_cmd_time_.has_value() &&
                        (t - *last_cmd_time_).seconds() <= cmd_timeout_s_;
