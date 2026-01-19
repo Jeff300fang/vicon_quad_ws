@@ -14,12 +14,14 @@ find_package(std_msgs REQUIRED)
 # --- Executables (ONE per add_executable) ---
 add_executable(quad_state_reader src/quad_state_reader.cpp)
 add_executable(imu_publish      src/imu_publish.cpp)
+add_executable(motor_command      src/motor_command.cpp)
 add_executable(off      src/off.cpp)
 add_executable(on      src/on.cpp)
 
 # --- ROS deps per-target ---
 ament_target_dependencies(quad_state_reader rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(imu_publish      rclcpp sensor_msgs std_msgs)
+ament_target_dependencies(motor_command      rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(off  rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(on  rclcpp sensor_msgs std_msgs)
 
@@ -39,6 +41,10 @@ target_include_directories(off PRIVATE
 )
 
 target_include_directories(on PRIVATE
+  /usr/local/include/ddscxx
+)
+
+target_include_directories(motor_command PRIVATE
   /usr/local/include/ddscxx
 )
 
@@ -67,11 +73,19 @@ target_link_libraries(on
   ddscxx
 )
 
+target_link_libraries(motor_command
+  unitree_sdk2
+  ddsc
+  ddscxx
+)
+
 # --- Install ---
 install(TARGETS
   quad_state_reader
   imu_publish
+  motor_command
   off
+  on
   DESTINATION lib/${PROJECT_NAME}
 )
 

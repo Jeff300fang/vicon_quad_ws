@@ -33,7 +33,6 @@
 // Unitree GO2 IDL types
 #include <unitree/idl/go2/LowCmd_.hpp>
 
-using unitree::common::TimeTool;
 using unitree::robot::ChannelFactory;
 using unitree::robot::ChannelPublisher;
 using unitree::robot::b2::MotionSwitcherClient;

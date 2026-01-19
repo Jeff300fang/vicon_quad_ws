@@ -96,6 +96,7 @@ class RunQuad(Node):
         self.first = True
         self.log_dir = "/home/jeff/logs"
         os.makedirs(self.log_dir, exist_ok=True)
+        self.counter = 0
 
     def _limits_for_motor(self, motor_idx: int) -> JointLimits:
         # motors are grouped per leg as [hip, thigh, calf]
@@ -200,6 +201,8 @@ class RunQuad(Node):
         input = np.array([ref_base_lin_vel[0],ref_base_lin_vel[1],ref_base_lin_vel[2],
                     ref_base_ang_vel[0],ref_base_ang_vel[1],ref_base_ang_vel[2],
                     config.robot_height])
+        if self.counter >= 50:
+            return
         taus, qs, dqs, X = self.mpc.run(qpos, qvel, input, contact)
         if self.first:
             np.save(f"{self.log_dir}/X_latest.npy", np.asarray(X))
@@ -231,6 +234,8 @@ class RunQuad(Node):
             joint_cmd.position.append(q_des)
             joint_cmd.velocity.append(dq_i)
             joint_cmd.effort.append(tau_i)
+        self.joint_cmd_pub.publish(joint_cmd)
+        self.counter += 1
 
 
 def main(args=None):
