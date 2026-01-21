@@ -16,6 +16,9 @@ from enum import Enum, auto
 import quad_mpc.mpx.mpx.utils.mpc_wrapper as mpc_wrapper
 import quad_mpc.mpx.mpx.config.config_go2 as config
 
+# NEW: your custom command messages
+from quad_msgs.msg import JointCommand, JointCommandArray
+
 
 # -----------------------------
 # JAX config
@@ -68,22 +71,21 @@ def normalize_quat_wxyz(q_wxyz: np.ndarray) -> np.ndarray:
 class Mode(Enum):
     WARMUP = auto()
     STANDUP = auto()
-    HOLD = auto()     # hold stand pose for a fixed time
+    HOLD = auto()
     MPC = auto()
 
 
-# -----------------------------
-# Node
-# -----------------------------
 class RunQuad(Node):
     def __init__(self):
         super().__init__('quad_mpc')
 
-        # Subscriptions / publications
+        # Subscriptions
         self.create_subscription(Odometry, '/vicon/odom', self.odom_callback, 1)
         self.create_subscription(JointState, '/go2/lowstate/joint_states', self.joint_state_callback, 10)
         self.create_subscription(Int32MultiArray, '/go2/lowstate/foot_force', self.foot_force_callback, 10)
-        self.joint_cmd_pub = self.create_publisher(JointState, '/cmd_joints', 10)
+
+        # Publisher (CHANGED)
+        self.joint_cmd_pub = self.create_publisher(JointCommandArray, '/cmd_joints', 10)
 
         # Latest messages
         self.current_odom = None
@@ -104,14 +106,29 @@ class RunQuad(Node):
             9: "RL_hip_joint",  10: "RL_thigh_joint", 11: "RL_calf_joint",
         }
 
+        self.MJ_TO_UNITREE = {
+            0: 3, # FL 
+            1: 4,
+            2: 5,
+            3: 0, # FR
+            4: 1,
+            5: 2,
+            6: 9, # BL
+            7: 10,
+            8: 11,
+            9: 6, # BR
+            10: 7,
+            11: 8,
+        }
+
         # Foot-force indices (your mapping)
-        self.FOOT_TO_MJ = {"FL": 0, "FR": 1, "RL": 2, "RR": 3}
+        self.FOOT_TO_MJ = {"FL": 1, "FR": 0, "RL": 3, "RR": 2}
         self.contact_joint_order = ['FL', 'FR', 'RL', 'RR']
 
-        # Joint limits
-        self.LIM_HIP   = JointLimits(q_min=-0.75, q_max=+0.75, dq_max=12.0, tau_max=25.0)
-        self.LIM_THIGH = JointLimits(q_min=-3.35, q_max=+1.45, dq_max=15.0, tau_max=25.0)
-        self.LIM_CALF  = JointLimits(q_min=-2.60, q_max=-0.95, dq_max=15.0, tau_max=25.0)
+        tau_max = 15.0
+        self.LIM_HIP   = JointLimits(q_min=-0.75, q_max=+0.75, dq_max=12.0, tau_max=tau_max)
+        self.LIM_THIGH = JointLimits(q_min=-3.35, q_max=+1.45, dq_max=15.0, tau_max=tau_max)
+        self.LIM_CALF  = JointLimits(q_min=-2.60, q_max=-0.95, dq_max=15.0, tau_max=tau_max)
 
         # MuJoCo addresses
         self._mj_qpos_adr: Dict[str, int] = {}
@@ -121,56 +138,62 @@ class RunQuad(Node):
         # MPC wrapper
         self.mpc = mpc_wrapper.MPCControllerWrapper(config)
 
-        # Warmup flag (compile)
+        # Warmup
         self.first = True
 
         # Logging
         self.log_dir = "/home/jeff/logs"
         os.makedirs(self.log_dir, exist_ok=True)
-
-        # Save each X to its own file (NEW)
         self.X_dir = os.path.join(self.log_dir, "X")
         os.makedirs(self.X_dir, exist_ok=True)
         self.X_iter = 0
-
         self.counter = 0
 
-        # -----------------------------
-        # Mode machine + standup routine
-        # -----------------------------
+        # Mode machine
         self.mode = Mode.WARMUP
 
-        # Standup routine parameters
-        self.standup_duration = 3.0   # seconds to ramp to stand pose
-        self.standup_hold = 0.5       # seconds hold at final pose (inside standup)
-
+        # Standup parameters
+        self.standup_duration = 5.0
+        self.standup_hold = 0.5
         self.standup_start_time = None
         self.q_stand_start = None
         self.q_prev_cmd = None
 
-        # hold standing for 5 seconds BEFORE starting MPC
         self.hold_duration = 5.0
         self.hold_start_time = None
 
-        # Target stand pose (motor_0..motor_11)
         self.q_stand = np.array([
-            0.0,  0.8, -1.6,   # FR
-            0.0,  0.8, -1.6,   # FL
-            0.0,  0.8, -1.6,   # RR
-            0.0,  0.8, -1.6,   # RL
+            0.0,  0.8, -1.6,
+            0.0,  0.8, -1.6,
+            0.0,  0.8, -1.6,
+            0.0,  0.8, -1.6,
         ], dtype=np.float64)
 
-        # Conservative output limits during standup/hold
-        self.stand_tau_max = 8.0      # Nm feedforward cap
-        self.stand_dq_max = 2.0       # rad/s cap
-        self.stand_rate_q = 0.8       # rad/s per-joint position rate limit
+        # Conservative limits
+        self.stand_tau_max = 25.0
+        self.stand_dq_max = 2.0
+        self.stand_rate_q = 0.8
 
-        # MPC publish/hold behavior
-        self.mpc_hold_duration = 2.0        # seconds to hold/re-publish last MPC command
-        self._mpc_hold_start_time = None    # start time of current hold window
+        # EXPLICIT GAINS (NEW)
+        # Standup/Hold gains (position-dominant)
+        self.stand_kp = 60.0
+        self.stand_kd = 5.0
+
+        # MPC torque-dominant gains (low impedance)
+        # Start with small Kp and modest damping; adjust on hardware.
+        self.mpc_kp = 35.0
+        self.mpc_kd = 2.0
+
+        # MPC re-publish/hold behavior
+        self.mpc_hold_duration = 0.005
+        self.max_mpc_iterations = 200
+        self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
         self._last_mpc_tau = None
+
+        # Choose MPC publish mode
+        self.torque_dominant = True  # <-- set False if you want q/dq tracking too
 
         self.get_logger().info("RunQuad initialized. Starting in WARMUP mode.")
 
@@ -207,7 +230,6 @@ class RunQuad(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def get_motor_q_dq(self):
-        """Return (q12, dq12) from current_joint_state motor_0..motor_11, or (None,None)."""
         if self.current_joint_state is None:
             return None, None
         js = self.current_joint_state
@@ -223,25 +245,35 @@ class RunQuad(Node):
             dq[i] = name_to_vel.get(m, 0.0)
         return q, dq
 
-    def publish_joint_cmd(self, q_des_12, dq_des_12, tau_ff_12, use_stand_limits: bool = False):
+    # -----------------------------
+    # NEW publisher: JointCommandArray
+    # -----------------------------
+    def publish_joint_command_array(
+        self,
+        q_des_12: np.ndarray,
+        dq_des_12: np.ndarray,
+        tau_12: np.ndarray,
+        kp_12: np.ndarray,
+        kd_12: np.ndarray,
+        use_stand_limits: bool = False,
+    ):
         """
-        Publish JointState to /cmd_joints.
-        If use_stand_limits=True, caps dq/tau further using standup conservative limits.
+        Publish quad_msgs/JointCommandArray with fixed ordering motor_0..motor_11.
         """
-        joint_cmd = JointState()
-        joint_cmd.name = [f"motor_{i}" for i in range(12)]
-        joint_cmd.position = []
-        joint_cmd.velocity = []
-        joint_cmd.effort = []
-
         q_des_12 = np.asarray(q_des_12, dtype=np.float64).reshape(12)
         dq_des_12 = np.asarray(dq_des_12, dtype=np.float64).reshape(12)
-        tau_ff_12 = np.asarray(tau_ff_12, dtype=np.float64).reshape(12)
+        dq_des_12 = np.zeros_like(dq_des_12)
+        tau_12 = np.asarray(tau_12, dtype=np.float64).reshape(12)
+        kp_12 = np.asarray(kp_12, dtype=np.float64).reshape(12)
+        kd_12 = np.asarray(kd_12, dtype=np.float64).reshape(12)
+
+        msg = JointCommandArray()
+        msg.commands = []
 
         for i in range(12):
-            lim = self._limits_for_motor(i)
+            lim = self._limits_for_motor(self.MJ_TO_UNITREE[i])
 
-            q_des = clamp(float(q_des_12[i]), lim.q_min, lim.q_max)
+            q_des = clamp(float(q_des_12[self.MJ_TO_UNITREE[i]]), lim.q_min, lim.q_max)
 
             dq_cap = lim.dq_max
             tau_cap = lim.tau_max
@@ -249,36 +281,19 @@ class RunQuad(Node):
                 dq_cap = min(dq_cap, self.stand_dq_max)
                 tau_cap = min(tau_cap, self.stand_tau_max)
 
-            dq_des = clamp_abs(float(dq_des_12[i]), dq_cap)
-            tau_ff = clamp_abs(float(tau_ff_12[i]), tau_cap)
+            dq_des = clamp_abs(float(dq_des_12[self.MJ_TO_UNITREE[i]]), dq_cap)
+            tau = clamp_abs(float(tau_12[self.MJ_TO_UNITREE[i]]), tau_cap)
 
-            joint_cmd.position.append(q_des)
-            joint_cmd.velocity.append(dq_des)
-            joint_cmd.effort.append(tau_ff)
+            cmd = JointCommand()
+            cmd.position = q_des
+            cmd.velocity = dq_des
+            cmd.torque = tau
+            cmd.kp = float(kp_12[self.MJ_TO_UNITREE[i]])
+            cmd.kd = float(kd_12[self.MJ_TO_UNITREE[i]])
 
-        self.joint_cmd_pub.publish(joint_cmd)
+            msg.commands.append(cmd)
 
-    def publish_mpc_cmd(self, qs, dqs, taus):
-        qs   = np.asarray(qs,   dtype=np.float64).reshape(12)
-        dqs  = np.asarray(dqs,  dtype=np.float64).reshape(12)
-        taus = np.asarray(taus, dtype=np.float64).reshape(12)
-
-        joint_cmd = JointState()
-        joint_cmd.name = [f"motor_{i}" for i in range(12)]
-        joint_cmd.position = []
-        joint_cmd.velocity = []
-        joint_cmd.effort = []
-
-        for i in range(12):
-            lim = self._limits_for_motor(i)
-            q_des = clamp(float(qs[i]), lim.q_min, lim.q_max)
-            dq_i  = clamp_abs(float(dqs[i]),  lim.dq_max)
-            tau_i = clamp_abs(float(taus[i]), lim.tau_max)
-            joint_cmd.position.append(q_des)
-            joint_cmd.velocity.append(dq_i)
-            joint_cmd.effort.append(tau_i)
-
-        self.joint_cmd_pub.publish(joint_cmd)
+        self.joint_cmd_pub.publish(msg)
 
     # -----------------------------
     # Callbacks
@@ -347,7 +362,6 @@ class RunQuad(Node):
         # Contact from foot force
         contact = np.zeros(4, dtype=np.float64)
         contact_forces = self.current_foot_force.data
-
         if len(contact_forces) < 4:
             return None, None, None
 
@@ -361,10 +375,6 @@ class RunQuad(Node):
     # Standup routine
     # -----------------------------
     def standup_step(self) -> bool:
-        """
-        Returns True when standup is complete, False otherwise.
-        Publishes a slow ramp from current pose to self.q_stand.
-        """
         if self.standup_start_time is None:
             q0, _ = self.get_motor_q_dq()
             if q0 is None:
@@ -377,12 +387,7 @@ class RunQuad(Node):
             self.get_logger().info("Standup: initialized ramp.")
 
         t = self.now_s() - self.standup_start_time
-
-        if self.standup_duration <= 1e-6:
-            alpha = 1.0
-        else:
-            alpha = float(np.clip(t / self.standup_duration, 0.0, 1.0))
-
+        alpha = float(np.clip(t / max(self.standup_duration, 1e-6), 0.0, 1.0))
         alpha_s = alpha * alpha * (3.0 - 2.0 * alpha)
         q_des = (1.0 - alpha_s) * self.q_stand_start + alpha_s * self.q_stand
 
@@ -393,21 +398,16 @@ class RunQuad(Node):
         self.q_prev_cmd = q_cmd.copy()
 
         dq_cmd = np.zeros(12, dtype=np.float64)
-        tau_ff = np.zeros(12, dtype=np.float64)
+        tau = np.zeros(12, dtype=np.float64)
 
-        self.publish_joint_cmd(q_cmd, dq_cmd, tau_ff, use_stand_limits=True)
+        kp = np.full(12, self.stand_kp, dtype=np.float64)
+        kd = np.full(12, self.stand_kd, dtype=np.float64)
+
+        self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)
 
         if t >= (self.standup_duration + self.standup_hold):
             return True
         return False
-
-    def reset_standup(self):
-        self.standup_start_time = None
-        self.q_stand_start = None
-        self.q_prev_cmd = None
-
-    def reset_hold(self):
-        self.hold_start_time = None
 
     # -----------------------------
     # Main loop
@@ -427,74 +427,92 @@ class RunQuad(Node):
             config.robot_height
         ], dtype=np.float64)
 
-        # Optional: stop after N MPC solves
-        if self.counter >= 5:
+        if self.counter >= self.max_mpc_iterations:
             return
 
-        # MODE: WARMUP (compile)
+        # WARMUP
         if self.mode == Mode.WARMUP:
             taus, qs, dqs, X = self.mpc.run(qpos, qvel, u_in, contact)
 
             if self.first:
                 self.first = False
                 self.mode = Mode.STANDUP
-                self.reset_standup()
-                self.reset_hold()
+                self.standup_start_time = None
+                self.hold_start_time = None
                 self.get_logger().info("Warmup done. Entering STANDUP routine.")
                 return
 
             self.mode = Mode.STANDUP
-            self.reset_standup()
-            self.reset_hold()
+            self.standup_start_time = None
+            self.hold_start_time = None
             return
 
-        # MODE: STANDUP
+        # STANDUP
         if self.mode == Mode.STANDUP:
             done = self.standup_step()
             if done:
                 self.mode = Mode.HOLD
-                self.reset_hold()
+                self.hold_start_time = None
                 self.get_logger().info("Standup complete. Holding stand pose for 5 seconds.")
             return
 
-        # MODE: HOLD
+        # HOLD
         if self.mode == Mode.HOLD:
             if self.hold_start_time is None:
                 self.hold_start_time = self.now_s()
 
             q_cmd = self.q_prev_cmd if self.q_prev_cmd is not None else self.q_stand
             dq_cmd = np.zeros(12, dtype=np.float64)
-            tau_ff = np.zeros(12, dtype=np.float64)
-            self.publish_joint_cmd(q_cmd, dq_cmd, tau_ff, use_stand_limits=True)
+            tau = np.zeros(12, dtype=np.float64)
+
+            kp = np.full(12, self.stand_kp, dtype=np.float64)
+            kd = np.full(12, self.stand_kd, dtype=np.float64)
+
+            self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=True)
 
             if (self.now_s() - self.hold_start_time) >= self.hold_duration:
                 self.mode = Mode.MPC
                 self.get_logger().info("Hold complete. Starting MPC.")
             return
 
-        # MODE: MPC
+        # MPC
         if self.mode == Mode.MPC:
             now = self.now_s()
 
-            # During hold window, re-publish last command
-            if (self._mpc_hold_start_time is not None) and ((now - self._mpc_hold_start_time) < self.mpc_hold_duration):
-                if self._last_mpc_q is not None:
-                    self.publish_mpc_cmd(self._last_mpc_q, self._last_mpc_dq, self._last_mpc_tau)
-                return
+            # # Re-publish during hold window
+            # if (self._mpc_hold_start_time is not None) and ((now - self._mpc_hold_start_time) < self.mpc_hold_duration):
+            #     if self._last_mpc_tau is not None:
+            #         # safest: ramp to zero torque while holding (or reuse last)
+            #         tau = np.zeros(12, dtype=np.float64)
+            #         q_meas, _ = self.get_motor_q_dq()
+            #         if q_meas is None:
+            #             return
+            #         q_cmd = q_meas
+            #         dq_cmd = np.zeros(12, dtype=np.float64)
+            #         kp = np.full(12, self.mpc_kp, dtype=np.float64)
+            #         kd = np.full(12, self.mpc_kd, dtype=np.float64)
+            #         self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)
+            #     return
 
-            # Compute new MPC command
             taus, qs, dqs, X = self.mpc.run(qpos, qvel, u_in, contact)
 
-            # Save X to its own file (NEW)
+            # Save X
             X_path = os.path.join(self.X_dir, f"X_{self.X_iter:05d}.npy")
             np.save(X_path, np.asarray(X))
             self.X_iter += 1
 
             self._last_mpc_tau = np.asarray(taus, dtype=np.float64).reshape(12)
-            self._last_mpc_q   = np.asarray(qs,   dtype=np.float64).reshape(12)
-            self._last_mpc_dq  = np.asarray(dqs,  dtype=np.float64).reshape(12)
+            self._last_mpc_q = np.asarray(qs, dtype=np.float64).reshape(12)
+            self._last_mpc_dq = np.asarray(dqs, dtype=np.float64).reshape(12)
 
-            self.publish_mpc_cmd(self._last_mpc_q, self._last_mpc_dq, self._last_mpc_tau)
+        
+            q_cmd = self._last_mpc_q
+            dq_cmd = self._last_mpc_dq
+            tau = self._last_mpc_tau
+            self.get_logger().info(f"{tau}")
+            kp = np.full(12, self.mpc_kp, dtype=np.float64)  # or separate MPC tracking gains
+            kd = np.full(12, self.mpc_kd, dtype=np.float64)
+            self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)
 
             self._mpc_hold_start_time = now
             self.counter += 1

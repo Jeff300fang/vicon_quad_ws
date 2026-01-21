@@ -4,7 +4,7 @@ import numpy as np
 import glob
 import os
 
-X_DIR = "/home/jeff/logs/X"
+X_DIR = "/home/jeff/vicon_quad_ws"
 
 def load_all_X(x_dir):
     files = sorted(glob.glob(os.path.join(x_dir, "X_*.npy")))
