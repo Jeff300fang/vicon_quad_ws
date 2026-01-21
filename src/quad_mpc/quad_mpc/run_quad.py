@@ -186,7 +186,7 @@ class RunQuad(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 200
+        self.max_mpc_iterations = 400
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
@@ -419,7 +419,7 @@ class RunQuad(Node):
             return
 
         # MPC input
-        ref_base_lin_vel = np.array([0., 0., 0.], dtype=np.float64)
+        ref_base_lin_vel = np.array([0., 0., 0.15], dtype=np.float64)
         ref_base_ang_vel = np.array([0., 0., 0.], dtype=np.float64)
         u_in = np.array([
             ref_base_lin_vel[0], ref_base_lin_vel[1], ref_base_lin_vel[2],
