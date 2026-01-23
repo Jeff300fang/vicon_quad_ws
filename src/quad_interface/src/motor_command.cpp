@@ -94,7 +94,7 @@ public:
   CmdJointsToUnitree() : Node("cmd_joint_command_array_to_unitree")
   {
     nic_           = declare_parameter<std::string>("nic", "eno1");
-    cmd_topic_     = declare_parameter<std::string>("cmd_topic", "/cmd_joints");
+    cmd_topic_     = declare_parameter<std::string>("cmd_topic", "/cmd_joints_safe");
     send_rate_hz_  = declare_parameter<double>("send_rate_hz", 200.0);
     cmd_timeout_s_ = declare_parameter<double>("cmd_timeout_s", 0.05);
 

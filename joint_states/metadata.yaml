@@ -1,0 +1,88 @@
+rosbag2_bagfile_information:
+  version: 9
+  storage_identifier: mcap
+  duration:
+    nanoseconds: 35139999856
+  starting_time:
+    nanoseconds_since_epoch: 1769145913814127251
+  message_count: 17754
+  topics_with_message_count:
+    - topic_metadata:
+        name: /go2/lowstate/foot_force
+        type: std_msgs/msg/Int32MultiArray
+        serialization_format: cdr
+        offered_qos_profiles:
+          - history: unknown
+            depth: 0
+            reliability: reliable
+            durability: volatile
+            deadline:
+              sec: 9223372036
+              nsec: 854775807
+            lifespan:
+              sec: 9223372036
+              nsec: 854775807
+            liveliness: automatic
+            liveliness_lease_duration:
+              sec: 9223372036
+              nsec: 854775807
+            avoid_ros_namespace_conventions: false
+        type_description_hash: RIHS01_84a7346323525d1b4dfca899df3820f245e54009dac5a6b69217d14fdefd1701
+      message_count: 7007
+    - topic_metadata:
+        name: /go2/lowstate/joint_states
+        type: sensor_msgs/msg/JointState
+        serialization_format: cdr
+        offered_qos_profiles:
+          - history: unknown
+            depth: 0
+            reliability: reliable
+            durability: volatile
+            deadline:
+              sec: 9223372036
+              nsec: 854775807
+            lifespan:
+              sec: 9223372036
+              nsec: 854775807
+            liveliness: automatic
+            liveliness_lease_duration:
+              sec: 9223372036
+              nsec: 854775807
+            avoid_ros_namespace_conventions: false
+        type_description_hash: RIHS01_a13ee3a330e346c9d87b5aa18d24e11690752bd33a0350f11c5882bc9179260e
+      message_count: 7029
+    - topic_metadata:
+        name: /cmd_joints_safe
+        type: quad_msgs/msg/JointCommandArray
+        serialization_format: cdr
+        offered_qos_profiles:
+          - history: unknown
+            depth: 0
+            reliability: reliable
+            durability: volatile
+            deadline:
+              sec: 9223372036
+              nsec: 854775807
+            lifespan:
+              sec: 9223372036
+              nsec: 854775807
+            liveliness: automatic
+            liveliness_lease_duration:
+              sec: 9223372036
+              nsec: 854775807
+            avoid_ros_namespace_conventions: false
+        type_description_hash: RIHS01_e440c9cb09a7d992c50d117bbd8ac84eccd38ddeed58bfa5dc393edda8907e8f
+      message_count: 3718
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - joint_states_0.mcap
+  files:
+    - path: joint_states_0.mcap
+      starting_time:
+        nanoseconds_since_epoch: 1769145913814127251
+      duration:
+        nanoseconds: 35139999856
+      message_count: 17754
+  custom_data: ~
+  ros_distro: jazzy

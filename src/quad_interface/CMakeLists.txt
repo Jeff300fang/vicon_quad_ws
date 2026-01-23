@@ -19,6 +19,7 @@ add_executable(imu_publish      src/imu_publish.cpp)
 add_executable(motor_command      src/motor_command.cpp)
 add_executable(off      src/off.cpp)
 add_executable(on      src/on.cpp)
+add_executable(command_safety_filter src/command_safety_filter.cpp)
 
 # --- ROS deps per-target ---
 ament_target_dependencies(quad_state_reader rclcpp sensor_msgs std_msgs)
@@ -26,11 +27,11 @@ ament_target_dependencies(imu_publish      rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(motor_command      rclcpp sensor_msgs std_msgs nav_msgs quad_msgs)
 ament_target_dependencies(off  rclcpp sensor_msgs std_msgs)
 ament_target_dependencies(on  rclcpp sensor_msgs std_msgs)
+ament_target_dependencies(command_safety_filter rclcpp sensor_msgs std_msgs quad_msgs)
 
 
 # Includes
 target_include_directories(quad_state_reader PRIVATE
-  #${UNITREE_SDK_ROOT}/include
   /usr/local/include/ddscxx
 )
 # Includes
@@ -50,6 +51,9 @@ target_include_directories(motor_command PRIVATE
   /usr/local/include/ddscxx
 )
 
+target_include_directories(command_safety_filter PRIVATE
+  /usr/local/include/ddscxx
+)
 
 # NOTE: library names vary by your SDK build. Adjust to match your files in ${UNITREE_SDK_ROOT}/lib.
 target_link_libraries(quad_state_reader
@@ -81,6 +85,12 @@ target_link_libraries(motor_command
   ddscxx
 )
 
+target_link_libraries(command_safety_filter
+  unitree_sdk2
+  ddsc
+  ddscxx
+)
+
 # --- Install ---
 install(TARGETS
   quad_state_reader
@@ -88,6 +98,7 @@ install(TARGETS
   motor_command
   off
   on
+  command_safety_filter
   DESTINATION lib/${PROJECT_NAME}
 )
 

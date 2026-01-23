@@ -125,6 +125,14 @@ class RunQuad(Node):
         self.FOOT_TO_MJ = {"FL": 1, "FR": 0, "RL": 3, "RR": 2}
         self.contact_joint_order = ['FL', 'FR', 'RL', 'RR']
 
+        # -----------------------------
+        # Contact hysteresis (Schmitt trigger)
+        # -----------------------------
+        self.contact_on_force_N = 25.0   # rising threshold: declare contact
+        self.contact_off_force_N = 10.0  # falling threshold: declare no-contact
+        # persistent contact state in MPC order: [FL, FR, RL, RR]
+        self._contact_state = np.zeros(4, dtype=np.float64)
+
         tau_max = 15.0
         self.LIM_HIP   = JointLimits(q_min=-0.75, q_max=+0.75, dq_max=12.0, tau_max=tau_max)
         self.LIM_THIGH = JointLimits(q_min=-3.35, q_max=+1.45, dq_max=15.0, tau_max=tau_max)
@@ -144,7 +152,7 @@ class RunQuad(Node):
         # Logging
         self.log_dir = "/home/jeff/logs"
         os.makedirs(self.log_dir, exist_ok=True)
-        self.X_dir = os.path.join(self.log_dir, "X")
+        self.X_dir = os.path.join(self.log_dir, "X1")
         os.makedirs(self.X_dir, exist_ok=True)
         self.X_iter = 0
         self.counter = 0
@@ -182,7 +190,7 @@ class RunQuad(Node):
         # MPC torque-dominant gains (low impedance)
         # Start with small Kp and modest damping; adjust on hardware.
         self.mpc_kp = 35.0
-        self.mpc_kd = 2.0
+        self.mpc_kd = 4.0
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
@@ -419,9 +427,9 @@ class RunQuad(Node):
             return
 
         # MPC input
-        ref_base_lin_vel = np.array([0., 0., 0.15], dtype=np.float64)
+        ref_base_lin_vel = np.array([0.2, 0., 0.0], dtype=np.float64)
         ref_base_ang_vel = np.array([0., 0., 0.], dtype=np.float64)
-        u_in = np.array([
+        input = np.array([
             ref_base_lin_vel[0], ref_base_lin_vel[1], ref_base_lin_vel[2],
             ref_base_ang_vel[0], ref_base_ang_vel[1], ref_base_ang_vel[2],
             config.robot_height
@@ -432,7 +440,7 @@ class RunQuad(Node):
 
         # WARMUP
         if self.mode == Mode.WARMUP:
-            taus, qs, dqs, X = self.mpc.run(qpos, qvel, u_in, contact)
+            taus, qs, dqs, X = self.mpc.run(qpos, qvel, input, contact)
 
             if self.first:
                 self.first = False
@@ -494,7 +502,7 @@ class RunQuad(Node):
             #         self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)
             #     return
 
-            taus, qs, dqs, X = self.mpc.run(qpos, qvel, u_in, contact)
+            taus, qs, dqs, X = self.mpc.run(qpos, qvel, input, contact)
 
             # Save X
             X_path = os.path.join(self.X_dir, f"X_{self.X_iter:05d}.npy")
