@@ -71,7 +71,6 @@ def reference_generator(use_terrain_estimator,N,dt,n_joints,n_contact,mass,foot0
     #Estimate Early contact
     des_contact, current_timer = timer_run(duty_factor, step_freq, t_timer, dt)
     early_contact = jnp.where(jnp.logical_and(jnp.logical_and(des_contact==0,contact==1),current_timer > 0.5 + 0.5*duty_factor),1,0)    
-    # early_contact = jnp.zeros_like(contact)
     def foot_fn(t,carry):
 
         timer_seq, contact_sequence,new_foot,liftoff_x,liftoff_y,liftoff_z,grf_new = carry

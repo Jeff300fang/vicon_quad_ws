@@ -51,10 +51,10 @@ static const std::array<const char*, kNumMotorsCmd> kJointNames = {{
 }};
 
 static const std::array<JointLimit, kNumMotorsCmd> kLimits = {{
-  {-0.7,  0.7}, {-3.0,  1.6}, {-2.9, -0.8},
-  {-0.7,  0.7}, {-3.0,  1.6}, {-2.9, -0.8},
-  {-0.7,  0.7}, {-3.0,  1.6}, {-2.9, -0.8},
-  {-0.7,  0.7}, {-3.0,  1.6}, {-2.9, -0.8}
+  {-0.7,  0.8}, {-3.0,  1.7}, {-2.9, -0.8},
+  {-0.8,  0.7}, {-3.0,  1.7}, {-2.9, -0.8},
+  {-0.7,  0.8}, {-3.0,  1.7}, {-2.9, -0.8},
+  {-0.8,  0.7}, {-3.0,  1.7}, {-2.9, -0.8}
 }};
 
 }  // namespace
@@ -65,7 +65,7 @@ public:
   CmdJointSafetyFilter() : Node("cmd_joint_command_array_safety_filter")
   {
     // Command topics
-    in_topic_      = declare_parameter<std::string>("in_topic", "/cmd_joints");
+    in_topic_      = declare_parameter<std::string>("in_topic", "/cmd_joints_repeated");
     out_topic_     = declare_parameter<std::string>("out_topic", "/cmd_joints_safe");
     send_rate_hz_  = declare_parameter<double>("send_rate_hz", 200.0);
     cmd_timeout_s_ = declare_parameter<double>("cmd_timeout_s", 0.05);

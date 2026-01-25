@@ -194,7 +194,7 @@ class RunQuad(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 400
+        self.max_mpc_iterations = 800
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
@@ -517,7 +517,8 @@ class RunQuad(Node):
             q_cmd = self._last_mpc_q
             dq_cmd = self._last_mpc_dq
             tau = self._last_mpc_tau
-            self.get_logger().info(f"{tau}")
+            # self.get_logger().info(f"{tau}")
+            self.get_logger().info(f"{self.counter}")
             kp = np.full(12, self.mpc_kp, dtype=np.float64)  # or separate MPC tracking gains
             kd = np.full(12, self.mpc_kd, dtype=np.float64)
             self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)

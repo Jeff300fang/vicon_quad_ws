@@ -20,7 +20,6 @@ timer_t =  jnp.array([0.5, 0.0, 0.0, 0.5])  # Timer values for each leg galop jn
 duty_factor = 0.65 #0.65  # Duty factor for the gait
 step_freq = 1.35 #1.4   # Step frequency in Hz
 step_height = 0.065 # Step height in meters
-# step_height = 0.02
 initial_height = 0.31  # Initial height of the robot's base in meters
 robot_height = 0.31  # Height of the robot's base in meters
 
@@ -48,9 +47,8 @@ u_ref = jnp.zeros(m)  # Reference controls (concatenated torques)
 
 # Cost matrices (diagonal matrices created using jnp.diag)
 Qp    = jnp.diag(jnp.array([0, 0, 4e4]))  # Cost matrix for position
-Qrot  = jnp.diag(jnp.array([1000, 1000, 0]))  # Cost matrix for rotation
+Qrot  = jnp.diag(jnp.array([1000, 1500, 0]))  # Cost matrix for rotation
 Qq    = jnp.diag(jnp.ones(n_joints)) * 1e-1 # Cost matrix for joint angles
-# Qdp   = jnp.diag(jnp.array([1, 1, 1])) * 400  # Cost matrix for position derivatives
 Qdp   = jnp.diag(jnp.array([1, 1, 1])) * 5e3
 Qomega= jnp.diag(jnp.array([1, 1, 1])) * 1e2  # Cost matrix for angular velocity
 Qdq   = jnp.diag(jnp.ones(n_joints)) * 1e-1  # Cost matrix for joint angle derivatives
