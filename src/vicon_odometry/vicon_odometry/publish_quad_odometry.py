@@ -75,7 +75,7 @@ class ViconPoseToOdom(Node):
         self.declare_parameter('frame_id', 'map')         # world frame
         self.declare_parameter('child_frame_id', 'base_link')  # robot base frame
         self.declare_parameter('twist_in_child_frame', False)   # match mujoco
-        self.declare_parameter('lpf_alpha', 0.05)           # 0=no smoothing, 1=heavy smoothing (simple EMA)
+        self.declare_parameter('lpf_alpha', 1.0)           # 0=no smoothing, 1=heavy smoothing (simple EMA)
 
         pose_topic = self.get_parameter('pose_topic').get_parameter_value().string_value
         odom_topic = self.get_parameter('odom_topic').get_parameter_value().string_value

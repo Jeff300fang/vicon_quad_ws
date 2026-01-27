@@ -212,9 +212,9 @@ class RunQuadConstrained(Node):
         x_min = -x_max
 
         state_box_constraints = make_state_box_constraints(x_min, x_max)
-        num_constraints = 5
-        obstacles = jnp.array([[1.5, -0.2, 0.6]])
-        # obstacles = jnp.array([])
+        num_constraints = 4
+        # obstacles = jnp.array([[1.5, -0.2, 0.6]])
+        obstacles = jnp.array([])
         # MPC wrapper
         self.mpc = mpc_wrapper.MPCControllerWrapper(
             config,
@@ -271,15 +271,13 @@ class RunQuadConstrained(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 800
+        self.max_mpc_iterations = 200
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
         self._last_mpc_tau = None
 
         # Choose MPC publish mode
-        self.torque_dominant = True  # <-- set False if you want q/dq tracking too
-
         self.get_logger().info("RunQuad initialized. Starting in WARMUP mode.")
 
     # -----------------------------
@@ -452,7 +450,7 @@ class RunQuadConstrained(Node):
 
         for i in range(4):
             foot_idx = self.FOOT_TO_MJ[self.contact_joint_order[i]]
-            contact[i] = 1.0 if (contact_forces[foot_idx] > 18) else 0.0
+            contact[i] = 1.0 if (contact_forces[foot_idx] > 14) else 0.0
 
         return qpos, qvel, contact
 
@@ -504,7 +502,7 @@ class RunQuadConstrained(Node):
             return
 
         # MPC input
-        ref_base_lin_vel = np.array([0.2, 0., 0.0], dtype=np.float64)
+        ref_base_lin_vel = np.array([0.1, 0., 0.0], dtype=np.float64)
         ref_base_ang_vel = np.array([0., 0.0, 0.], dtype=np.float64)
         input = np.array([
             ref_base_lin_vel[0], ref_base_lin_vel[1], ref_base_lin_vel[2],
@@ -563,11 +561,11 @@ class RunQuadConstrained(Node):
         # MPC
         if self.mode == Mode.MPC:
             now = self.now_s()
-            self.get_logger().info(f"{qpos[:3]}")
-            start = time.perf_counter()
+            # self.get_logger().info(f"{qpos[:3]}")
+            # start = time.perf_counter()
             taus, qs, dqs, X, U, V, backoffs, Phi_x, Phi_u, parameter = self.mpc.run(qpos, qvel, input, contact)
-            end = time.perf_counter()
-            self.get_logger().info(f"dt: {end - start}")
+            # end = time.perf_counter()
+            # self.get_logger().info(f"dt: {end - start}")
 
             # Save X
             X_path = os.path.join(self.X_dir, f"X_{self.X_iter:05d}.npy")
@@ -583,7 +581,7 @@ class RunQuadConstrained(Node):
             dq_cmd = self._last_mpc_dq
             tau = self._last_mpc_tau
             # self.get_logger().info(f"{tau}")
-            self.get_logger().info(f"{self.counter}")
+            # self.get_logger().info(f"{self.counter}")
             kp = np.full(12, self.mpc_kp, dtype=np.float64)  # or separate MPC tracking gains
             kd = np.full(12, self.mpc_kd, dtype=np.float64)
             self.publish_joint_command_array(q_cmd, dq_cmd, tau, kp, kd, use_stand_limits=False)

@@ -194,7 +194,7 @@ class RunQuad(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 800
+        self.max_mpc_iterations = 400
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
@@ -375,8 +375,8 @@ class RunQuad(Node):
 
         for i in range(4):
             foot_idx = self.FOOT_TO_MJ[self.contact_joint_order[i]]
-            contact[i] = 1.0 if (contact_forces[foot_idx] > 14) else 0.0
-
+            contact[i] = 1.0 if (contact_forces[foot_idx] > 20) else 0.0
+        self.get_logger().info(f"Contact: {contact}")
         return qpos, qvel, contact
 
     # -----------------------------
@@ -427,7 +427,7 @@ class RunQuad(Node):
             return
 
         # MPC input
-        ref_base_lin_vel = np.array([0.2, 0., 0.0], dtype=np.float64)
+        ref_base_lin_vel = np.array([0.1, 0., 0.0], dtype=np.float64)
         ref_base_ang_vel = np.array([0., 0., 0.], dtype=np.float64)
         input = np.array([
             ref_base_lin_vel[0], ref_base_lin_vel[1], ref_base_lin_vel[2],
