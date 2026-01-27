@@ -212,9 +212,9 @@ class RunQuadConstrained(Node):
         x_min = -x_max
 
         state_box_constraints = make_state_box_constraints(x_min, x_max)
-        num_constraints = 4
-        # obstacles = jnp.array([[1.5, -0.2, 0.6]])
-        obstacles = jnp.array([])
+        num_constraints = 6
+        obstacles = jnp.array([[1.2, -0.3, 0.6], [2.7, 0.75, 0.6]])
+        # obstacles = jnp.array([])
         # MPC wrapper
         self.mpc = mpc_wrapper.MPCControllerWrapper(
             config,
@@ -229,9 +229,14 @@ class RunQuadConstrained(Node):
         # Logging
         self.log_dir = "/home/jeff/logs"
         os.makedirs(self.log_dir, exist_ok=True)
-        self.X_dir = os.path.join(self.log_dir, "X1")
+        self.X_dir = os.path.join(self.log_dir, "X3")
         os.makedirs(self.X_dir, exist_ok=True)
+        # NEW: directory for U
+        self.U_dir = os.path.join(self.log_dir, "U3")
+        os.makedirs(self.U_dir, exist_ok=True)
+
         self.X_iter = 0
+        self.U_iter = 0
         self.counter = 0
 
         # Mode machine
@@ -271,7 +276,7 @@ class RunQuadConstrained(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 200
+        self.max_mpc_iterations = 5000
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
@@ -450,7 +455,7 @@ class RunQuadConstrained(Node):
 
         for i in range(4):
             foot_idx = self.FOOT_TO_MJ[self.contact_joint_order[i]]
-            contact[i] = 1.0 if (contact_forces[foot_idx] > 14) else 0.0
+            contact[i] = 1.0 if (contact_forces[foot_idx] > 20) else 0.0
 
         return qpos, qvel, contact
 
@@ -562,15 +567,18 @@ class RunQuadConstrained(Node):
         if self.mode == Mode.MPC:
             now = self.now_s()
             # self.get_logger().info(f"{qpos[:3]}")
-            # start = time.perf_counter()
+            start = time.perf_counter()
             taus, qs, dqs, X, U, V, backoffs, Phi_x, Phi_u, parameter = self.mpc.run(qpos, qvel, input, contact)
-            # end = time.perf_counter()
+            end = time.perf_counter()
             # self.get_logger().info(f"dt: {end - start}")
 
             # Save X
             X_path = os.path.join(self.X_dir, f"X_{self.X_iter:05d}.npy")
             np.save(X_path, np.asarray(X))
             self.X_iter += 1
+            U_path = os.path.join(self.U_dir, f"U_{self.U_iter:05d}.npy")
+            np.save(U_path, np.asarray(U))
+            self.U_iter += 1
 
             self._last_mpc_tau = np.asarray(taus, dtype=np.float64).reshape(12)
             self._last_mpc_q = np.asarray(qs, dtype=np.float64).reshape(12)
