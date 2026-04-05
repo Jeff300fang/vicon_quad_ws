@@ -25,7 +25,8 @@ setup(
     entry_points={
         'console_scripts': [
             'run_quad_constrained = quad_mpc_constrained.run_quad_constrained:main',
-            'cmd_joints_repeater =  quad_mpc_constrained.cmd_joints_repeater:main'
+            'cmd_joints_repeater =  quad_mpc_constrained.cmd_joints_repeater:main',
+            'mpc_plan_tracker = quad_mpc_constrained.mpc_plan_tracker:main'
         ],
     },
 )

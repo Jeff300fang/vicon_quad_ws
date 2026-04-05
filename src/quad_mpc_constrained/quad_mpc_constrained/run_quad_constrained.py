@@ -137,7 +137,7 @@ class RunQuadConstrained(Node):
         # persistent contact state in MPC order: [FL, FR, RL, RR]
         self._contact_state = np.zeros(4, dtype=np.float64)
 
-        tau_max = 15.0
+        tau_max = 22.0
         self.LIM_HIP   = JointLimits(q_min=-0.75, q_max=+0.75, dq_max=12.0, tau_max=tau_max)
         self.LIM_THIGH = JointLimits(q_min=-3.35, q_max=+1.45, dq_max=15.0, tau_max=tau_max)
         self.LIM_CALF  = JointLimits(q_min=-2.60, q_max=-0.95, dq_max=15.0, tau_max=tau_max)
@@ -154,12 +154,13 @@ class RunQuadConstrained(Node):
                 rho_max=1e5
             )
         sls_config = SLSConfig(
-            max_sls_iterations = 2,
+            max_sls_iterations = 1,
             sls_primal_tol = 1e-1,
-            enable_fastsls=False,
+            enable_fastsls=True,
         )
         sqp_config = SQPConfig(
-            max_sqp_iterations=1
+            max_sqp_iterations=1,
+            line_search=False
         )
         inital_state = jnp.concatenate([config.p0, config.quat0,config.q0, jnp.zeros(6+config.n_joints),config.p_legs0,jnp.zeros(3*config.n_contact)])
         X_in = jnp.tile(inital_state, (config.N + 1, 1))
@@ -204,7 +205,7 @@ class RunQuadConstrained(Node):
                 return jnp.broadcast_to(E0, (T, n, n))
 
             return disturbance
-        E_mag = 0.05
+        E_mag = 0.2
         alpha_sim = E_mag * config.dt
         disturbance = make_constant_disturbance(n=config.n, alpha=alpha_sim)
 
@@ -212,8 +213,8 @@ class RunQuadConstrained(Node):
         x_min = -x_max
 
         state_box_constraints = make_state_box_constraints(x_min, x_max)
-        num_constraints = 6
-        obstacles = jnp.array([[1.2, -0.3, 0.6], [2.7, 0.75, 0.6]])
+        num_constraints = 5
+        obstacles = jnp.array([[1.2, -0.4, 0.5]])
         # obstacles = jnp.array([])
         # MPC wrapper
         self.mpc = mpc_wrapper.MPCControllerWrapper(
@@ -229,14 +230,18 @@ class RunQuadConstrained(Node):
         # Logging
         self.log_dir = "/home/jeff/logs"
         os.makedirs(self.log_dir, exist_ok=True)
-        self.X_dir = os.path.join(self.log_dir, "X3")
+        self.X_dir = os.path.join(self.log_dir, "XRTI2")
         os.makedirs(self.X_dir, exist_ok=True)
+        self.Phi_x_dir = os.path.join(self.log_dir, "Phi_xRTI2")
+        os.makedirs(self.Phi_x_dir, exist_ok=True)
+
         # NEW: directory for U
         self.U_dir = os.path.join(self.log_dir, "U3")
         os.makedirs(self.U_dir, exist_ok=True)
 
         self.X_iter = 0
         self.U_iter = 0
+        self.Phi_x_iter = 0
         self.counter = 0
 
         # Mode machine
@@ -276,7 +281,7 @@ class RunQuadConstrained(Node):
 
         # MPC re-publish/hold behavior
         self.mpc_hold_duration = 0.005
-        self.max_mpc_iterations = 5000
+        self.max_mpc_iterations = 3500
         self._mpc_hold_start_time = None
         self._last_mpc_q = None
         self._last_mpc_dq = None
@@ -568,7 +573,7 @@ class RunQuadConstrained(Node):
             now = self.now_s()
             # self.get_logger().info(f"{qpos[:3]}")
             start = time.perf_counter()
-            taus, qs, dqs, X, U, V, backoffs, Phi_x, Phi_u, parameter = self.mpc.run(qpos, qvel, input, contact)
+            taus, qs, dqs, X, U, V, backoffs, Phi_x, Phi_u, parameter= self.mpc.run(qpos, qvel, input, contact)
             end = time.perf_counter()
             # self.get_logger().info(f"dt: {end - start}")
 
@@ -576,9 +581,13 @@ class RunQuadConstrained(Node):
             X_path = os.path.join(self.X_dir, f"X_{self.X_iter:05d}.npy")
             np.save(X_path, np.asarray(X))
             self.X_iter += 1
-            U_path = os.path.join(self.U_dir, f"U_{self.U_iter:05d}.npy")
-            np.save(U_path, np.asarray(U))
-            self.U_iter += 1
+
+            Phi_x_path = os.path.join(self.Phi_x_dir, f"Phi_x_{self.Phi_x_iter:05d}.npy")
+            np.save(Phi_x_path, np.asarray(Phi_x))
+            self.Phi_x_iter += 1
+            # U_path = os.path.join(self.U_dir, f"U_{self.U_iter:05d}.npy")
+            # np.save(U_path, np.asarray(U))
+            # self.U_iter += 1
 
             self._last_mpc_tau = np.asarray(taus, dtype=np.float64).reshape(12)
             self._last_mpc_q = np.asarray(qs, dtype=np.float64).reshape(12)
