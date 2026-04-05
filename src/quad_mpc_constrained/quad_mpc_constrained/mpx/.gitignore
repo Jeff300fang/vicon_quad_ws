@@ -1,0 +1,12 @@
+plot/
+jax_cache/
+*.json
+*.prof
+c_generated_code/
+**/__pycache__/
+*.csv
+**.tmp.**
+*.TXT
+*.pkl
+*.egg*info/
+*.npz
