@@ -2,10 +2,12 @@ import jax
 import jax.numpy as jnp
 from functools import partial
 import numpy as np
-import quad_mpc_constrained.mpx.mpx.utils.mpc_utils as mpc_utils
+import mpx.utils.mpc_utils as mpc_utils
+import mpx.primal_dual_ilqr.primal_dual_ilqr.optimizers as optimizers
+# import quad_mpc_constrained.mpx.mpx.utils.mpc_utils as mpc_utils
+# import quad_mpc_constrained.mpx.mpx.primal_dual_ilqr.primal_dual_ilqr.optimizers as optimizers
 import mujoco
 from mujoco import mjx
-import quad_mpc_constrained.mpx.mpx.primal_dual_ilqr.primal_dual_ilqr.optimizers as optimizers
 import numpy as np
 from mujoco.mjx._src.dataclasses import PyTreeNode 
 # Try to import torch for dlpack conversion, but continue if torch is not available
